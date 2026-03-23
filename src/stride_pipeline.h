@@ -16,7 +16,7 @@ typedef struct {
     uint32_t max_stride;       // e.g., Default 6, User can override to 8
     uint32_t min_amdf_width;   // e.g., Default 100
     uint32_t max_amdf_width;   // e.g., Default 8000
-    size_t   sample_size;      // e.g., Default 100,000 bytes
+    size_t   num_samples;      // e.g., Default 100,000 samples per channel (not bytes)
     double   sd_threshold;     // e.g., Default 3.0
 } StrideConfig;
 
@@ -26,6 +26,7 @@ typedef struct {
 typedef enum {
     FORMAT_UNKNOWN = 0, // Fallback to generic visual
     FORMAT_GRAY_8,
+    FORMAT_GRAY_ALPHA_8, // Grayscale + Alpha (GA)
     FORMAT_RGB_8,
     FORMAT_RGBA_8,
     FORMAT_RGB_16_LE,   // Little Endian
@@ -67,23 +68,25 @@ StrideConfig get_default_config(void);
 /**
  * @brief Phase 1: Extracts a representative sample chunk from the file buffer.
  * Center extraction avoids missing data due to file headers or padded footers.
- * * @param full_buffer Pointer to the complete mapped file.
+ * Returns enough bytes to cover num_samples * max_stride.
+ * @param full_buffer Pointer to the complete mapped file.
  * @param full_size Total size of the file in bytes.
- * @param target_sample_size How many bytes to attempt to extract.
- * @param out_sample_size Populated with the actual extracted size (handles small files).
+ * @param config Pointer to the configuration (provides num_samples and max_stride).
+ * @param out_sample_size Populated with the actual extracted size in bytes.
  * @return Pointer to the start of the extracted sample region.
  */
-const uint8_t* extract_sample(const uint8_t* full_buffer, size_t full_size, size_t target_sample_size, size_t* out_sample_size);
+const uint8_t* extract_sample(const uint8_t* full_buffer, size_t full_size, const StrideConfig* config, size_t* out_sample_size);
 
 /**
  * @brief Phase 2: Generates metrics for a specific stride and offset.
- * * @param sample_buffer Pointer to the data sample.
- * @param sample_size Size of the sample buffer.
+ * @param sample_buffer Pointer to the data sample.
+ * @param sample_size Size of the sample buffer in bytes.
  * @param stride The byte step.
  * @param offset The starting byte offset (0 to stride - 1).
+ * @param num_samples Number of samples to analyze (same for all strides).
  * @param out_metrics Pointer to struct where the calculated statistics will be stored.
  */
-void calculate_signal_metrics(const uint8_t* sample_buffer, size_t sample_size, uint32_t stride, uint32_t offset, SignalMetrics* out_metrics);
+void calculate_signal_metrics(const uint8_t* sample_buffer, size_t sample_size, uint32_t stride, uint32_t offset, size_t num_samples, SignalMetrics* out_metrics);
 
 /**
  * @brief Phase 3: Evaluates the gathered metrics to determine the pixel structure.
